@@ -52,8 +52,9 @@ export class SupabaseStorage implements IUploadProvider {
   }
 
   private signature(encoded: string) {
-    if (!process.env.JWT_SECRET) throw new Error('JWT_SECRET is required');
-    return createHmac('sha256', process.env.JWT_SECRET)
+    const key = process.env.POSTIZ_SUPABASE_MEDIA_SIGNING_KEY || process.env.JWT_SECRET;
+    if (!key) throw new Error('A media signing key is required');
+    return createHmac('sha256', key)
       .update(`postiz:supabase-storage:v1:${encoded}`).digest();
   }
 
@@ -65,8 +66,24 @@ export class SupabaseStorage implements IUploadProvider {
   }
 
   private keyFromUrl(url: string) {
-    if (!url.startsWith(this.baseUrl)) return null;
-    const match = url.slice(this.baseUrl.length).match(/^([a-zA-Z0-9_-]{1,2048})\/([a-zA-Z0-9_-]{43})\/([a-zA-Z0-9._-]+)$/);
+    let candidate: URL;
+    try {
+      candidate = new URL(url);
+    } catch {
+      return null;
+    }
+    const route = new URL(this.baseUrl);
+    const legacyOrigins = (process.env.POSTIZ_SUPABASE_MEDIA_ORIGINS || '')
+      .split(',')
+      .map((origin) => origin.trim());
+    if (
+      (candidate.origin !== route.origin && !legacyOrigins.includes(candidate.origin)) ||
+      !candidate.pathname.startsWith(route.pathname) ||
+      candidate.username || candidate.password || candidate.search || candidate.hash
+    ) {
+      return null;
+    }
+    const match = candidate.pathname.slice(route.pathname.length).match(/^([a-zA-Z0-9_-]{1,2048})\/([a-zA-Z0-9_-]{43})\/([a-zA-Z0-9._-]+)$/);
     if (!match) return null;
     const received = Buffer.from(match[2], 'base64url');
     if (!timingSafeEqual(received, this.signature(match[1]))) return null;
@@ -76,7 +93,7 @@ export class SupabaseStorage implements IUploadProvider {
   }
 
   isStoredUrl(url: string) {
-    return !!this.keyFromUrl(url);
+    return typeof url === 'string' && !!this.keyFromUrl(url);
   }
 
   async signDownloadUrl(url: string) {

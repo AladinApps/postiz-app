@@ -31,3 +31,11 @@ podman build -f Dockerfile.dev -t localhost/postiz-aladinapps:local .
 podman compose --env-file .env --env-file .env.supabase \
   -f docker-compose.yaml -f compose.supabase.yaml up -d
 ```
+
+## Vercel
+
+Use the Container framework with `Dockerfile.vercel`. The web image starts the Next.js frontend and NestJS API behind one HTTPS origin in Frankfurt. Configure the Supabase variables from above, as well as a shared cloud Redis connection and the Temporal server's address, namespace and TLS settings. Add the Temporal API key if the namespace uses one.
+
+Run `/app/var/vercel/start-worker.sh` continuously on a worker host. Use the same Redis and Temporal namespace as the web service. Configure the Temporal search attributes `organizationId` and `postId` as Keyword fields when using Temporal Cloud.
+
+Set production credentials as secrets scoped to Production. If moving existing private media, keep their signing key available during migration and reissue media paths for the production origin.

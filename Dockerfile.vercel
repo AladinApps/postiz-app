@@ -1,0 +1,20 @@
+FROM ghcr.io/gitroomhq/postiz-app:v2.26.4
+
+WORKDIR /app
+COPY . /app
+
+# Keep the Postiz build dependencies and Prisma engine from the pinned base image.
+RUN NODE_OPTIONS=--max-old-space-size=4096 pnpm run build
+RUN mkdir -p /config && node -e '\
+  const {createHash}=require("node:crypto"); \
+  const {writeFileSync}=require("node:fs"); \
+  fetch("https://supabase-downloads.s3-ap-southeast-1.amazonaws.com/prod/ssl/prod-ca-2021.crt").then(async response => { \
+    if (!response.ok) throw new Error("Supabase CA download failed"); \
+    const cert=Buffer.from(await response.arrayBuffer()); \
+    if (createHash("sha256").update(cert).digest("hex")!=="700723581420dd1ac98fd7e9ac529f0ef210eadcaf87fc868a3ad7d114c2f3b7") throw new Error("Unexpected Supabase CA"); \
+    writeFileSync("/config/supabase-ca.crt",cert); \
+  }).catch(error => { console.error(error.message); process.exitCode=1; });'
+
+ENV NODE_OPTIONS=--max-http-header-size=65536
+EXPOSE 80
+CMD ["bash", "/app/var/vercel/start-web.sh"]
