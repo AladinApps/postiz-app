@@ -5,6 +5,7 @@ services:
       - "127.0.0.1:4007:5000"
     command: ["sh", "-c", "nginx && pm2 ping && pnpm run --parallel pm2 && pm2 logs"]
     environment:
+      NODE_OPTIONS: "--max-http-header-size=65536"
       DATABASE_URL: "${POSTIZ_SUPABASE_DATABASE_URL:?Supabase database URL is required}"
       JWT_SECRET: "${POSTIZ_SUPABASE_JWT_SECRET:?Postiz signing secret is required}"
       POSTIZ_AUTH_PROVIDER: supabase
