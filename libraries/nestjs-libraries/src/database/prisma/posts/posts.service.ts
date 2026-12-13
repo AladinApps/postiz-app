@@ -656,7 +656,8 @@ export class PostsService {
               imageUpdateNeeded = true;
               // the media url is user-influenced, so it goes through the same
               // SSRF-safe client as the providers' media reads
-              const response = await getSsrfSafeAxios().get(m.url, {
+              const url = await this.signSupabaseMedia(m.url);
+              const response = await getSsrfSafeAxios().get(url, {
                 responseType: 'arraybuffer',
               });
 
@@ -715,6 +716,26 @@ export class PostsService {
         this.isAllowedMediaPath(m?.path)
       );
     }
+  }
+
+  private async signSupabaseMedia(url: string) {
+    if (
+      process.env.STORAGE_PROVIDER === 'supabase' &&
+      typeof url === 'string' &&
+      this.storage.isStoredUrl(url)
+    ) {
+      return this.storage.signDownloadUrl!(url);
+    }
+    return url;
+  }
+
+  async getPublicationMedia(id: string, images: any[], convertToJPEG: boolean) {
+    const media = await this.updateMedia(id, images, convertToJPEG);
+    if (process.env.STORAGE_PROVIDER !== 'supabase') return media;
+    return Promise.all(media.map(async (file) => {
+      const signed = await this.signSupabaseMedia(file.path);
+      return signed === file.path ? file : { ...file, path: signed, url: signed };
+    }));
   }
 
   // a media path that isn't a remote url is read straight from the worker's

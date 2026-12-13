@@ -1,0 +1,20 @@
+services:
+  postiz:
+    image: ${POSTIZ_SUPABASE_IMAGE:-localhost/postiz-aladinapps:local}
+    ports: !override
+      - "127.0.0.1:4007:5000"
+    command: ["sh", "-c", "nginx && pm2 ping && pnpm run --parallel pm2 && pm2 logs"]
+    environment:
+      DATABASE_URL: "${POSTIZ_SUPABASE_DATABASE_URL:?Supabase database URL is required}"
+      JWT_SECRET: "${POSTIZ_SUPABASE_JWT_SECRET:?Postiz signing secret is required}"
+      POSTIZ_AUTH_PROVIDER: supabase
+      POSTIZ_DATABASE_SCHEMA: postiz
+      POSTIZ_MASTRA_DATABASE_URL: "${POSTIZ_MASTRA_DATABASE_URL:?Mastra database URL is required}"
+      STORAGE_PROVIDER: supabase
+      POSTIZ_SUPABASE_URL: "${POSTIZ_SUPABASE_URL:?Supabase URL is required}"
+      POSTIZ_SUPABASE_PUBLISHABLE_KEY: "${POSTIZ_SUPABASE_PUBLISHABLE_KEY:?Supabase Key is required}"
+      POSTIZ_SUPABASE_STORAGE_BUCKET: postiz-private
+      POSTIZ_SUPABASE_STORAGE_EMAIL: "${POSTIZ_SUPABASE_STORAGE_EMAIL:?Storage account is required}"
+      POSTIZ_SUPABASE_STORAGE_PASSWORD: "${POSTIZ_SUPABASE_STORAGE_PASSWORD:?Storage password is required}"
+    volumes:
+      - ./supabase-ca.crt:/config/supabase-ca.crt:ro

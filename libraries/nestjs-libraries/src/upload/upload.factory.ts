@@ -1,6 +1,7 @@
 import { CloudflareStorage } from './cloudflare.storage';
 import { IUploadProvider } from './upload.interface';
 import { LocalStorage } from './local.storage';
+import { SupabaseStorage } from './supabase.storage';
 import { IMediaProcessor } from './media.processor.interface';
 import { RunPodMediaProcessor } from './runpod.media.processor';
 import {
@@ -18,6 +19,8 @@ export class UploadFactory {
     switch (storageProvider) {
       case 'local':
         return new LocalStorage(process.env.UPLOAD_DIRECTORY!);
+      case 'supabase':
+        return new SupabaseStorage();
       case 'cloudflare':
         return new CloudflareStorage(
           process.env.CLOUDFLARE_ACCOUNT_ID!,

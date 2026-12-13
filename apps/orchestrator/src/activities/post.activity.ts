@@ -464,7 +464,7 @@ export class PostActivity {
           !!getIntegration.inlineImages?.(JSON.parse(p.settings || '{}'))
         ),
         settings: JSON.parse(p.settings || '{}'),
-        media: await this._postService.updateMedia(
+        media: await this._postService.getPublicationMedia(
           p.id,
           JSON.parse(p.image || '[]'),
           getIntegration?.convertToJPEG || false

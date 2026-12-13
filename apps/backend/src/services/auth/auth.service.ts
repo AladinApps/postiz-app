@@ -15,6 +15,7 @@ import { ioRedis } from '@gitroom/nestjs-libraries/redis/redis.service';
 import { makeSecureId } from '@gitroom/nestjs-libraries/services/make.secure.id';
 import { TrackService } from '@gitroom/nestjs-libraries/track/track.service';
 import { TrackEnum } from '@gitroom/nestjs-libraries/user/track.enum';
+import { isSupabaseAuthEnabled, verifiedSupabaseUser } from '@gitroom/nestjs-libraries/services/supabase';
 
 @Injectable()
 export class AuthService {
@@ -27,6 +28,8 @@ export class AuthService {
     private _trackService: TrackService
   ) {}
   async canRegister(provider: string) {
+    if (isSupabaseAuthEnabled()) return false;
+
     if (
       process.env.DISABLE_REGISTRATION !== 'true' ||
       provider === Provider.GENERIC
@@ -45,6 +48,18 @@ export class AuthService {
     addToOrg?: boolean | { orgId: string; role: 'USER' | 'ADMIN'; id: string },
     pixel?: ReturnType<TrackService['identify']>
   ) {
+    if (isSupabaseAuthEnabled()) {
+      if (provider !== Provider.LOCAL || body instanceof CreateOrgUserDto) {
+        throw new Error('Use your linked Supabase account to sign in');
+      }
+      const identity = await verifiedSupabaseUser(body.email, body.password);
+      const user = await this._userService.getUserByProvider(identity, Provider.LOCAL);
+      if (!user?.activated) {
+        throw new Error('This Supabase account is not linked to Postiz');
+      }
+      return { addedOrg: false as const, jwt: await this.jwt(user) };
+    }
+
     if (provider === Provider.LOCAL) {
       if (process.env.DISALLOW_PLUS && body.email.includes('+')) {
         throw new Error('Email with plus sign is not allowed');
@@ -301,6 +316,8 @@ export class AuthService {
   }
 
   async forgot(email: string) {
+    if (isSupabaseAuthEnabled()) throw new Error('Manage your password in AladinApps');
+
     const user = await this._userService.getUserByEmail(email);
     if (!user || user.providerName !== Provider.LOCAL) {
       return false;
@@ -324,6 +341,8 @@ export class AuthService {
   }
 
   async forgotReturn(body: ForgotReturnPasswordDto) {
+    if (isSupabaseAuthEnabled()) return false;
+
     let user: { id: string; type: string; expires: string };
     try {
       user = AuthChecker.verifyJWT(body.token) as typeof user;
@@ -354,6 +373,8 @@ export class AuthService {
   }
 
   async activate(code: string, tracking: string) {
+    if (isSupabaseAuthEnabled()) return false;
+
     const user = AuthChecker.verifyJWT(code) as {
       id: string;
       activated: boolean;
@@ -375,6 +396,8 @@ export class AuthService {
   }
 
   async resendActivationEmail(email: string) {
+    if (isSupabaseAuthEnabled()) throw new Error('Manage your account in AladinApps');
+
     const user = await this._userService.getUserByEmail(email);
 
     if (!user) {
@@ -397,6 +420,8 @@ export class AuthService {
   }
 
   oauthLink(provider: string, query?: any) {
+    if (isSupabaseAuthEnabled()) throw new Error('Use your linked Supabase account to sign in');
+
     const providerInstance = this._providerManager.getProvider(provider);
     return providerInstance.generateLink(query);
   }
@@ -420,6 +445,8 @@ export class AuthService {
     }
 
     const providerInstance = this._providerManager.getProvider(provider);
+    if (isSupabaseAuthEnabled()) throw new Error('Use your linked Supabase account to sign in');
+
     const token = await providerInstance.getToken(code, redirectUri);
     const user = await providerInstance.getUser(token);
     if (!user) {
@@ -461,6 +488,8 @@ export class AuthService {
     };
 
     // as long as the auth cookie lives
-    return AuthChecker.signJWT(payload, { expiresIn: '365d' });
+    return AuthChecker.signJWT(payload, {
+      expiresIn: isSupabaseAuthEnabled() ? '1h' : '365d',
+    });
   }
 }

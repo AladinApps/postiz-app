@@ -16,6 +16,7 @@ import { IntegrationManager } from '@gitroom/nestjs-libraries/integrations/integ
 import { SettingsController } from '@gitroom/backend/api/routes/settings.controller';
 import { PostsController } from '@gitroom/backend/api/routes/posts.controller';
 import { MediaController } from '@gitroom/backend/api/routes/media.controller';
+import { SupabaseMediaController } from '@gitroom/backend/api/routes/supabase-media.controller';
 import { ClippingController } from '@gitroom/backend/api/routes/clipping.controller';
 import { MediaWidgetController } from '@gitroom/backend/api/routes/media.widget.controller';
 import { UploadWidgetAuthMiddleware } from '@gitroom/backend/services/auth/upload.widget.auth.middleware';
@@ -96,6 +97,7 @@ const authenticatedController = [
         StripeController,
         AuthController,
         PublicController,
+        SupabaseMediaController,
         MonitorController,
         EnterpriseController,
         NoAuthIntegrationsController,
